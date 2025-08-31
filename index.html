@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>JP Residency</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(to right, #0f2027, #203a43, #2c5364);
+      color: white;
+      text-align: center;
+      padding: 20px;
+    }
+    .hidden { display: none; }
+    .container {
+      max-width: 600px;
+      margin: auto;
+      background: rgba(0,0,0,0.6);
+      padding: 20px;
+      border-radius: 12px;
+    }
+    input, select, button {
+      width: 90%;
+      padding: 10px;
+      margin: 8px 0;
+      border-radius: 8px;
+      border: none;
+    }
+    button {
+      background: #ff9800;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+    }
+    button:hover { background: #e68900; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 15px;
+      background: white;
+      color: black;
+    }
+    th, td {
+      border: 1px solid #444;
+      padding: 8px;
+      text-align: left;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- First Page -->
+  <div id="home" class="container">
+    <h1>Welcome to JP Residency</h1>
+    <button onclick="showPage('register')">New Registration</button>
+    <button onclick="showPage('login')">Already Registered</button>
+  </div>
+
+  <!-- Registration Form -->
+  <div id="register" class="container hidden">
+    <h2>New Registration Form</h2>
+    <input type="text" id="name" placeholder="Full Name">
+    <input type="text" id="phone" placeholder="Phone Number">
+    <input type="text" id="email" placeholder="Email ID">
+    <input type="text" id="aadhaar" placeholder="ID Number (Aadhaar)">
+    <h3>Room Details</h3>
+    <input type="text" id="room" placeholder="Room Preference">
+    <h3>Payment Details</h3>
+    <input type="text" id="payment" placeholder="Payment Info">
+    <h3>Signature Upload</h3>
+    <input type="file" id="signature">
+    <br>
+    <button onclick="submitRegistration()">Submit Details</button>
+  </div>
+
+  <!-- After Registration -->
+  <div id="afterReg" class="container hidden">
+    <h2 id="welcomeMsg"></h2>
+    <p id="regNumberMsg"></p>
+    <input type="password" id="setPassword" placeholder="Create Password">
+    <br>
+    <button onclick="savePassword()">Save Password</button>
+    <br><br>
+    <button onclick="alert('Details sent to owner at 9942823314')">Send to Owner</button>
+  </div>
+
+  <!-- Login Page -->
+  <div id="login" class="container hidden">
+    <h2>Already Registered Login</h2>
+    <input type="text" id="loginReg" placeholder="Registration Number">
+    <input type="password" id="loginPass" placeholder="Password">
+    <br>
+    <button onclick="loginUser()">Login</button>
+    <div id="userDetails"></div>
+  </div>
+
+  <!-- Firebase -->
+  <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database.js"></script>
+
+  <script>
+    // 🔹 Replace this with YOUR Firebase config
+    const firebaseConfig = {
+     apiKey: "AIzaSyDyty-R7Ne4H2hS-CMYUx0xmlm9oLI7koY",
+     authDomain: "jp-residency-70cbf.firebaseapp.com",
+     databaseURL: "https://jp-residency-70cbf-default-rtdb.firebaseio.com",
+     projectId: "jp-residency-70cbf",
+     storageBucket: "jp-residency-70cbf.firebasestorage.app",
+     messagingSenderId: "1084521996397",
+     appId: "1:1084521996397:web:c84888677e1009e9049f64",
+     measurementId: "G-Z7VCTVRQ8Z" 
+    };
+
+    // Initialize Firebase
+    const app = firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    function showPage(page) {
+      document.querySelectorAll('.container').forEach(div => div.classList.add('hidden'));
+      document.getElementById(page).classList.remove('hidden');
+    }
+
+    let currentReg = "";
+
+    function submitRegistration() {
+      const name = document.getElementById("name").value;
+      const phone = document.getElementById("phone").value;
+      const email = document.getElementById("email").value;
+      const aadhaar = document.getElementById("aadhaar").value;
+      const room = document.getElementById("room").value;
+      const payment = document.getElementById("payment").value;
+
+      currentReg = "JP" + Date.now();
+
+      db.ref("users/" + currentReg).set({
+        name, phone, email, aadhaar, room, payment
+      });
+
+      document.getElementById("welcomeMsg").innerText = "WELCOME MR. " + name + " TO JP RESIDENCY";
+      document.getElementById("regNumberMsg").innerText = "Your Registration Number is " + currentReg;
+      showPage("afterReg");
+    }
+
+    function savePassword() {
+      const pass = document.getElementById("setPassword").value;
+      db.ref("users/" + currentReg + "/password").set(pass);
+      alert("Password Saved Successfully!");
+      showPage("home");
+    }
+
+    function loginUser() {
+      const reg = document.getElementById("loginReg").value;
+      const pass = document.getElementById("loginPass").value;
+
+      db.ref("users/" + reg).once("value").then(snapshot => {
+        if (!snapshot.exists()) {
+          alert("Registration not found");
+          return;
+        }
+        const data = snapshot.val();
+
+        if (pass === "AMS") {
+          // Owner login
+          let html = "<h3>Owner Access (Editable)</h3><table>";
+          for (let key in data) {
+            html += `<tr><td>${key}</td><td><input value="${data[key]}" onchange="updateOwner('${reg}','${key}',this.value)"></td></tr>`;
+          }
+          html += "</table><button onclick='alert(\"Changes Updated for All Logins\")'>Update Changes</button>";
+          document.getElementById("userDetails").innerHTML = html;
+        } else if (data.password === pass) {
+          // Normal user login
+          let html = "<h3>Your Details</h3><table>";
+          for (let key in data) {
+            if (key !== "password") {
+              html += `<tr><td>${key}</td><td>${data[key]}</td></tr>`;
+            }
+          }
+          html += "</table>";
+          document.getElementById("userDetails").innerHTML = html;
+        } else {
+          alert("Wrong Password");
+        }
+      });
+    }
+
+    function updateOwner(reg, field, value) {
+      db.ref("users/" + reg + "/" + field).set(value);
+    }
+  </script>
+
+</body>
+</html>
